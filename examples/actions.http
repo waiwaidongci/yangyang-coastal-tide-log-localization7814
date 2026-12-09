@@ -1,0 +1,195 @@
+@base = http://127.0.0.1:19903
+
+GET {{base}}/health
+
+###
+
+GET {{base}}/v1/actions
+
+###
+
+# 1. Expected HTTP 200
+POST {{base}}/v1/actions/stage-tide-ledger
+Content-Type: application/json
+
+{
+  "edition": "intake-one",
+  "source": "Grey Cove transcription sheets 14 and 22",
+  "entries": [
+    {
+      "id": "outer-bay-folio",
+      "revision": 1,
+      "scope": "grey-cove",
+      "station": "outer-bay",
+      "aliases": [
+        "Côte Blanche",
+        "Outer Bay"
+      ],
+      "calendar": "julian",
+      "printed_day": "1890-02-02",
+      "slot": "am",
+      "folio": "Outer Bay 14 verso"
+    },
+    {
+      "id": "silt-cove-folio",
+      "revision": 1,
+      "scope": "grey-cove",
+      "station": "silt-cove",
+      "aliases": [
+        "Côte Blanche"
+      ],
+      "calendar": "gregorian",
+      "printed_day": "1890-02-14",
+      "slot": "am",
+      "folio": "Silt Cove 22 recto"
+    },
+    {
+      "id": "invalid-february",
+      "revision": 1,
+      "scope": "grey-cove",
+      "station": "outer-bay",
+      "aliases": [
+        "Côte Blanche",
+        "Outer Bay"
+      ],
+      "calendar": "julian",
+      "printed_day": "1890-02-30",
+      "slot": "am",
+      "folio": "Outer Bay 14 verso"
+    }
+  ]
+}
+
+###
+
+# 2. Expected HTTP 200
+POST {{base}}/v1/actions/source-rejections
+Content-Type: application/json
+
+{
+  "edition": "intake-one"
+}
+
+###
+
+# 3. Expected HTTP 200
+POST {{base}}/v1/actions/publish-tide-catalog
+Content-Type: application/json
+
+{
+  "edition": "intake-one",
+  "expected_generation": 0
+}
+
+###
+
+# 4. Expected HTTP 200
+POST {{base}}/v1/actions/locate-tide-observation
+Content-Type: application/json
+
+{
+  "scope": "grey-cove",
+  "name": "Cote Blanche",
+  "printed_day": "1890-02-14",
+  "calendar": "gregorian",
+  "slot": "am"
+}
+
+###
+
+# 5. Expected HTTP 200
+POST {{base}}/v1/actions/check-station-alias-cells
+Content-Type: application/json
+
+{
+  "scope": "grey-cove"
+}
+
+###
+
+# 6. Expected HTTP 200
+POST {{base}}/v1/actions/record-tide-observation-lookup
+Content-Type: application/json
+
+{
+  "trace": "desk-reference",
+  "query": {
+    "scope": "grey-cove",
+    "name": "Cote Blanche",
+    "printed_day": "1890-02-14",
+    "calendar": "gregorian",
+    "slot": "am"
+  }
+}
+
+###
+
+# 7. Expected HTTP 200
+POST {{base}}/v1/actions/open-repair-case
+Content-Type: application/json
+
+{
+  "case": "source-correction",
+  "owner": "records-editor",
+  "report": 1,
+  "note": "Review the reported evidence window against the source document"
+}
+
+###
+
+# 8. Expected HTTP 409
+POST {{base}}/v1/actions/resolve-repair-case
+Content-Type: application/json
+
+{
+  "case": "source-correction",
+  "report": 1,
+  "resolution": "Awaiting update"
+}
+
+###
+
+# 9. Expected HTTP 200
+POST {{base}}/v1/actions/stage-tide-ledger
+Content-Type: application/json
+
+{
+  "edition": "intake-two",
+  "source": "Grey Cove transcription sheets 14 and 22 correction",
+  "entries": [
+    {
+      "id": "silt-cove-folio",
+      "revision": 2,
+      "scope": "grey-cove",
+      "station": "silt-cove",
+      "aliases": [
+        "Silt Cove"
+      ],
+      "calendar": "gregorian",
+      "printed_day": "1890-02-14",
+      "slot": "am",
+      "folio": "Silt Cove 22 recto"
+    }
+  ]
+}
+
+###
+
+# 10. Expected HTTP 200
+POST {{base}}/v1/actions/publish-tide-catalog
+Content-Type: application/json
+
+{
+  "edition": "intake-two",
+  "expected_generation": 1
+}
+
+###
+
+# 11. Expected HTTP 200
+POST {{base}}/v1/actions/check-station-alias-cells
+Content-Type: application/json
+
+{
+  "scope": "grey-cove"
+}

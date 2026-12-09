@@ -1,0 +1,47 @@
+{
+  "edition": "intake-one",
+  "source": "Grey Cove transcription sheets 14 and 22",
+  "entries": [
+    {
+      "id": "outer-bay-folio",
+      "revision": 1,
+      "scope": "grey-cove",
+      "station": "outer-bay",
+      "aliases": [
+        "Côte Blanche",
+        "Outer Bay"
+      ],
+      "calendar": "julian",
+      "printed_day": "1890-02-02",
+      "slot": "am",
+      "folio": "Outer Bay 14 verso"
+    },
+    {
+      "id": "silt-cove-folio",
+      "revision": 1,
+      "scope": "grey-cove",
+      "station": "silt-cove",
+      "aliases": [
+        "Côte Blanche"
+      ],
+      "calendar": "gregorian",
+      "printed_day": "1890-02-14",
+      "slot": "am",
+      "folio": "Silt Cove 22 recto"
+    },
+    {
+      "id": "invalid-february",
+      "revision": 1,
+      "scope": "grey-cove",
+      "station": "outer-bay",
+      "aliases": [
+        "Côte Blanche",
+        "Outer Bay"
+      ],
+      "calendar": "julian",
+      "printed_day": "1890-02-30",
+      "slot": "am",
+      "folio": "Outer Bay 14 verso"
+    }
+  ]
+}
