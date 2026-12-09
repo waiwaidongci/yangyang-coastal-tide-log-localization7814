@@ -150,6 +150,14 @@ def coverage_by_edition(db, data):
     for row in current:
         key = row['edition']
         if key not in counts:
-            counts[key] = {'edition': key, 'active_records': 0, 'source': intake.lookup(db, key)['source']}
+            counts[key] = {'edition': key, 'active_records': 0, 'active_sessions': 0,
+                           '_sessions': set(), 'source': intake.lookup(db, key)['source']}
         counts[key]['active_records'] += 1
-    return {'scope': scope, 'generation': number, 'coverage': sorted(counts.values(), key=lambda row: row['edition'])}
+        # A second page copied for one station, day and slot is the same
+        # session: it is counted once so pages never inflate held sessions.
+        counts[key]['_sessions'].add((row['station'], row['day'], row['slot']))
+    coverage = []
+    for row in sorted(counts.values(), key=lambda item: item['edition']):
+        held = len(row.pop('_sessions'))
+        coverage.append(dict(row, active_sessions=held))
+    return {'scope': scope, 'generation': number, 'coverage': coverage}

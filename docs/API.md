@@ -13,3 +13,7 @@ POST 请求使用 application/json 和固定 Content-Length，最多 256 KiB。�
 
 只有明确声明可重放的动作才使用 Idempotency-Key。业务读取始终重新读取状态或权限。
 审计接口只返回动作、时间和输入摘要。
+
+只读动作（如 `read-holdings-allotment`、`read-integrity-report`）在自动提交模式下执行，
+不获取 SQLite 写锁也不写审计记录，因此多个只读请求可以并发回读而不互相阻塞；
+写动作仍在单个 `BEGIN IMMEDIATE` 事务内提交并记录审计。

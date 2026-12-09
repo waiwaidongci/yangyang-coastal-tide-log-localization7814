@@ -14,9 +14,15 @@ class Check:
     issues: list
 
     def summary(self):
+        # Only distinct conflicting station pairs count as violations: one
+        # physical pair stays one pair however many aliases expose it.
+        sourced = [issue for issue in self.issues
+                   if issue['suspected_cause'] == 'homonymous_stations_or_bad_merge']
+        pair_count = len(sourced)
         problem_count = len(self.issues)
         return {'rule': self.rule, 'status': 'degraded' if problem_count else ('clear' if self.checked else 'empty'),
-                'checked': self.checked, 'violations': problem_count, 'issues': self.issues}
+                'checked': self.checked, 'violations': pair_count,
+                'station_pairs': pair_count, 'issues': self.issues}
 
 
 def setup(db):

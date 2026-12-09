@@ -13,10 +13,15 @@ Action = Callable[[sqlite3.Connection, dict], dict]
 
 
 class Application:
-    def __init__(self, path, configure, actions: Mapping[str, Action], replay_actions=None):
+    def __init__(self, path, configure, actions: Mapping[str, Action],
+                 replay_actions=None, read_only_actions=()):
         self.storage = Storage(path, configure)
         self.actions = dict(actions)
         self.replay_actions = set(self.actions if replay_actions is None else replay_actions)
+        # Read-only actions run in autocommit mode: a plain SELECT takes no write
+        # lock, so concurrent read-backs do not serialize on BEGIN IMMEDIATE and
+        # no audit row is appended for them.
+        self.read_only_actions = set(read_only_actions)
 
     def dispatch(self, action, data, request_id=None):
         operation = self.actions.get(action)
@@ -27,6 +32,8 @@ class Application:
         if action not in self.replay_actions:
             request_id = None  # Recheck volatile state and permission changes.
         digest = payload_hash(data)
+        if action in self.read_only_actions:
+            return self._dispatch_read(operation, data)
         with self.storage.connection() as db:
             try:
                 with self.storage.transaction(db):
@@ -59,6 +66,22 @@ class Application:
                 if getattr(exc, "sqlite_errorname", "") in {"SQLITE_BUSY", "SQLITE_LOCKED"}:
                     raise ServiceError(503, "database_busy", "State is busy. Retry the request.") from exc
                 raise
+
+    def _dispatch_read(self, operation, data):
+        # Autocommit mode: no BEGIN IMMEDIATE, so readers never contend for the
+        # WAL write lock with each other or with a writer's commit.
+        with self.storage.connection() as db:
+            try:
+                result = operation(db, data)
+            except (ValueError, KeyError, TypeError) as exc:
+                raise ServiceError(422, "invalid_action_input", str(exc)) from exc
+            except sqlite3.OperationalError as exc:
+                if getattr(exc, "sqlite_errorname", "") in {"SQLITE_BUSY", "SQLITE_LOCKED"}:
+                    raise ServiceError(503, "database_busy", "State is busy. Retry the request.") from exc
+                raise
+            if not isinstance(result, dict):
+                raise ServiceError(500, "internal_error", "Read action returned a non-object result")
+            return json.loads(encode(result)), False
 
     def recent_actions(self, limit=25):
         with self.storage.connection() as db:

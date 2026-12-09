@@ -1,5 +1,5 @@
-"""Expose publication, integrity checking, and contextual reading-room actions."""
-from . import intake, locator, projection, semantics, verify
+"""Expose publication, integrity checking, contextual reading-room, and holdings actions."""
+from . import holdings, intake, locator, projection, semantics, verify
 
 
 def configure(db):
@@ -7,6 +7,7 @@ def configure(db):
     projection.setup(db)
     verify.setup(db)
     locator.setup(db)
+    holdings.setup(db)
 
 
 ACTIONS = {
@@ -36,6 +37,34 @@ ACTIONS = {
     'open-repair-case': verify.open_case,
     'resolve-repair-case': verify.finish_case,
     'track-recurring-findings': verify.recurring_issues,
+    'issue-holdings-allotment': holdings.issue,
+    'recover-holdings-allotment': holdings.recover,
+    'read-holdings-allotment': holdings.read_order,
 }
 
 REPLAY_ACTIONS = set()
+
+# Actions that only read committed state. They run without a write transaction,
+# so concurrent read-backs of one allotment order do not contend on the write
+# lock and leave no audit rows.
+READ_ONLY_ACTIONS = {
+    'locate-tide-observation',
+    'show-civil-date-conversions',
+    'show-station-sessions',
+    'source-rejections',
+    'read-source-line',
+    'delivery-manifest',
+    'publication-omissions',
+    'source-history',
+    'publication-coverage',
+    'browse-source-scope',
+    'read-reading-trace',
+    'replay-reading-trace',
+    'compare-lookup-window',
+    'open-reading-traces',
+    'read-integrity-report',
+    'compare-integrity-reports',
+    'list-integrity-reports',
+    'track-recurring-findings',
+    'read-holdings-allotment',
+}

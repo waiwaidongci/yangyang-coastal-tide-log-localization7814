@@ -4,7 +4,7 @@ from datetime import date
 import re
 import unicodedata
 
-INVARIANT = 'one_station_listing_per_alias_and_civil_day'
+INVARIANT = 'station_pair_conflicts_per_civil_day'
 CALENDARS = ('gregorian', 'julian')
 DATE = re.compile(r'([0-9]{4})-([0-9]{2})-([0-9]{2})\Z')
 
@@ -107,20 +107,56 @@ def search(rows, query):
     return {'outcome': outcome, 'matches': matching, 'calendar_choices': query['possible_days'], 'alias': query['alias']}
 
 
-def diagnose(rows):
+def conflict_pairs(rows):
+    """Distinct conflicting station pairs per civil day and slot.
+
+    Two stations conflict when they share one normalized alias in the same
+    civil day and slot. The same physical pair can be exposed by several
+    aliases or several folio rows, but it is still one pair to inspect, so
+    it is reported once per day and slot. Same-station folio duplicates are
+    not station pairs and are handled as evidence findings.
+    """
     cells = defaultdict(list)
     for row in rows:
         for alias in row['aliases']:
             cells[(alias, row['day'], row['slot'])].append(row)
-    findings = []
-    for (alias, day, slot), items in sorted(cells.items()):
-        pairs = {(row['station'], row['folio']) for row in items}
-        if len(pairs) <= 1:
+    pairs = defaultdict(lambda: {'aliases': set(), 'folios': set(), 'ids': set()})
+    for (alias, day, slot), items in cells.items():
+        stations = {row['station'] for row in items}
+        if len(stations) <= 1:
             continue
-        strategy = 'homonymous_stations_or_bad_merge' if len({station for station, _ in pairs}) > 1 else 'folio_duplicate_on_calendar_conversion'
-        findings.append({'location': f'{alias}/{day}/{slot}', 'alias': alias, 'day': day, 'slot': slot,
-                         'stations': sorted({station for station, _ in pairs}), 'folios': sorted({folio for _, folio in pairs}),
-                         'ids': [item['id'] for item in items], 'suspected_cause': strategy})
+        ordered = sorted(stations)
+        for left in range(len(ordered)):
+            for right in range(left + 1, len(ordered)):
+                record = pairs[(day, slot, ordered[left], ordered[right])]
+                record['aliases'].add(alias)
+                record['folios'].update((row['station'], row['folio']) for row in items
+                                        if row['station'] in (ordered[left], ordered[right]))
+                record['ids'].update(row['id'] for row in items
+                                     if row['station'] in (ordered[left], ordered[right]))
+    return cells, pairs
+
+
+def diagnose(rows):
+    cells, pairs = conflict_pairs(rows)
+    findings = []
+    for (day, slot, left, right), record in sorted(pairs.items()):
+        findings.append({
+            'location': f'{day}/{slot}/{left}/{right}', 'day': day, 'slot': slot,
+            'stations': [left, right], 'aliases': sorted(record['aliases']),
+            'folios': sorted(folio for _, folio in record['folios']),
+            'ids': sorted(record['ids']),
+            'suspected_cause': 'homonymous_stations_or_bad_merge'})
+    # Same-station folio duplicates remain evidence-quality findings but are
+    # never counted as conflicting station pairs.
+    for (alias, day, slot), items in sorted(cells.items()):
+        folios = {(row['station'], row['folio']) for row in items}
+        if len(folios) > 1 and len({station for station, _ in folios}) == 1:
+            findings.append({'location': f'{alias}/{day}/{slot}', 'alias': alias, 'day': day,
+                             'slot': slot, 'stations': sorted({station for station, _ in folios}),
+                             'folios': sorted({folio for _, folio in folios}),
+                             'ids': sorted(item['id'] for item in items),
+                             'suspected_cause': 'folio_duplicate_on_calendar_conversion'})
     return len(cells), findings
 
 
